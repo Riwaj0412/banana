@@ -62,7 +62,7 @@ def fetch_new_puzzle(puzzle_label):
     except requests.exceptions.RequestException as e:
         messagebox.showerror("Network Error", f"A network error occurred: {e}")
 
-# --- NEW: Function to check the user's answer ---
+# function to check the answer
 
 
 def check_solution():
@@ -74,33 +74,26 @@ def check_solution():
 
     user_guess = solution_entry.get()
 
-    # Check if a puzzle has been loaded
+    # checking for puzzle
     if current_solution is None:
         messagebox.showerror("Error", "Please get a new puzzle first!")
         return
 
-    # Compare the user's guess to the solution
+    # checking guess input for correct solution
     if user_guess == current_solution:
         messagebox.showinfo(
             "Correct!", f"Well done! The answer is {current_solution}.")
     else:
         messagebox.showwarning(
             "Incorrect", f"'{user_guess}' is not the right answer. Try again!")
-# --- END OF NEW FUNCTION ---
-
-# --- Game Window ---
 
 
+# game  window
 def open_game_window(username):
-    """
-    Creates the main game window after login is successful.
-    """
-    # --- CHANGED: Need to access the global variable ---
     global solution_entry
 
     game_window = tk.Toplevel(login_window)
     game_window.title("Banana Puzzle Game")
-    # --- CHANGED: Made window taller for new widgets ---
     game_window.geometry("600x450")
 
     welcome_label = tk.Label(
@@ -119,15 +112,12 @@ def open_game_window(username):
     )
     get_puzzle_button.pack(pady=10)
 
-    # --- NEW: A frame to hold the input box and check button ---
     input_frame = tk.Frame(game_window)
 
     answer_label = tk.Label(
         input_frame, text="Your Answer:", font=("Arial", 12))
-    # 'side=tk.LEFT' puts widgets side-by-side
     answer_label.pack(side=tk.LEFT, padx=5)
 
-    # Assign the global Entry widget
     solution_entry = tk.Entry(input_frame, font=("Arial", 12), width=5)
     solution_entry.pack(side=tk.LEFT, padx=5)
 
@@ -135,26 +125,21 @@ def open_game_window(username):
         input_frame,
         text="Check Answer",
         font=("Arial", 12),
-        command=check_solution  # --- NEW: Links to our new function ---
+        command=check_solution
     )
     check_button.pack(side=tk.LEFT, padx=10)
 
-    input_frame.pack(pady=20)  # Pack the whole frame into the window
-    # --- END OF NEW WIDGETS ---
+    input_frame.pack(pady=20)
 
     def on_game_close():
         login_window.destroy()
 
     game_window.protocol("WM_DELETE_WINDOW", on_game_close)
 
-# --- Login Window (Virtual Identity & Authentication) ---
+# login window
 
 
 def login():
-    """
-    Checks the username and password.
-    This is the EVENT HANDLER for the login button.
-    """
     username = username_entry.get()
     password = password_entry.get()
 
@@ -165,7 +150,7 @@ def login():
         messagebox.showerror("Login Failed", "Invalid username or password")
 
 
-# --- Create the main login window (THE ROOT) ---
+# main login window
 login_window = tk.Tk()
 login_window.title("Login")
 login_window.geometry("300x150")
