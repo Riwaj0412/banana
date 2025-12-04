@@ -1,173 +1,123 @@
-# --- Acknowledgement ---
-# The base structure for this application (Tkinter windows, API connection, event handling, and image loading) was by me. Some instances like API checking was further assisted with the help of AI.
-
-import requests
 import tkinter as tk
 from tkinter import messagebox
 import io
 from PIL import ImageTk, Image
 
-# Virtual Identity
-USERS = {
-    "student": "pass123",
-    "tutor": "banana"
-}
+# other files
+import auth_manager
+import game_manager
 
-# API
-API_URL = "https://marcconrad.com/uob/banana/api.php"
-
-# Global variables
-current_solution = None
-solution_entry = None
-
-# --- API Function (Interoperability) ---
+# global vars to keep track of things
+answer = None
+login_win = None
+user_entry = None
+pass_entry = None
 
 
-def fetch_new_puzzle(puzzle_label):
+def load_puzzle(label):
+    global answer
+    img_data, sol = game_manager.fetch_puzzle_data()
 
-    # updating the  global variable
-    global current_solution
+    if img_data and sol:
+        answer = sol
 
-    try:
-        response = requests.get(API_URL)  # getting JSON from the API
+        try:
+            f = io.BytesIO(img_data)
+            img = Image.open(f)
+            photo = ImageTk.PhotoImage(img)
 
-        if response.status_code == 200:
-            data = response.json()
-            image_url_text = data['question']
-
-            # saving solution as a string for checking later
-            current_solution = str(data['solution'])
-
-            # getting the  image from the  url
-            image_response = requests.get(image_url_text)
-
-            if image_response.status_code == 200:
-                # reading and displaying the image
-                image_data = image_response.content
-                image_file = io.BytesIO(image_data)
-                pil_image = Image.open(image_file)
-                tk_photo = ImageTk.PhotoImage(pil_image)
-
-                puzzle_label.config(text="", image=tk_photo)
-                puzzle_label.image = tk_photo
-
-            else:
-                messagebox.showerror(
-                    "Image Error", "Could not download the puzzle image.")
-
-        else:
-            messagebox.showerror(
-                "API Error", f"Could not fetch puzzle. Status code: {response.status_code}")
-
-    except requests.exceptions.RequestException as e:
-        messagebox.showerror("Network Error", f"A network error occurred: {e}")
-
-# function to check the answer
+            label.config(text="", image=photo)
+            label.image = photo
+        except:
+            messagebox.showerror("Error", "Bad image data")
+    else:
+        messagebox.showerror("Error", "API request failed")
 
 
-def check_solution():
-    """
-    Gets the user's guess and checks it against the stored solution.
-    This is an EVENT HANDLER for the 'Check Answer' button.
-    """
-    global current_solution, solution_entry
+def check_ans(entry):
+    global answer
 
-    user_guess = solution_entry.get()
+    val = entry.get()
 
-    # checking for puzzle
-    if current_solution is None:
-        messagebox.showerror("Error", "Please get a new puzzle first!")
+    if not answer:
+        messagebox.showerror("Error", "Get a puzzle first")
         return
 
-    # checking guess input for correct solution
-    if user_guess == current_solution:
-        messagebox.showinfo(
-            "Correct!", f"Well done! The answer is {current_solution}.")
+    if game_manager.is_answer_correct(val, answer):
+        messagebox.showinfo("Nice!", f"Correct! The answer was {answer}")
+        answer = None
+        entry.delete(0, tk.END)
     else:
-        messagebox.showwarning(
-            "Incorrect", f"'{user_guess}' is not the right answer. Try again!")
+        messagebox.showwarning("Wrong", "Not quite, try again")
 
 
-# game  window
-def open_game_window(username):
-    global solution_entry
+def show_game_window(user):
+    global login_win
 
-    game_window = tk.Toplevel(login_window)
-    game_window.title("Banana Puzzle Game")
-    game_window.geometry("600x450")
+    if login_win:
+        login_win.withdraw()
 
-    welcome_label = tk.Label(
-        game_window, text=f"Welcome, {username}!", font=("Arial", 12))
-    welcome_label.pack(pady=5)
+    # setup main game screen
+    win = tk.Toplevel()
+    win.title("Banana Game")
+    win.geometry("600x450")
 
-    puzzle_label = tk.Label(
-        game_window, text="Click the button to get a puzzle!")
-    puzzle_label.pack(pady=10)
+    tk.Label(win, text=f"Hi, {user}!", font=("Arial", 12)).pack(pady=5)
 
-    get_puzzle_button = tk.Button(
-        game_window,
-        text="Get New Puzzle",
-        font=("Arial", 14),
-        command=lambda: fetch_new_puzzle(puzzle_label)
-    )
-    get_puzzle_button.pack(pady=10)
+    lbl_puzzle = tk.Label(win, text="Press button for puzzle")
+    lbl_puzzle.pack(pady=10)
 
-    input_frame = tk.Frame(game_window)
+    btn_load = tk.Button(win, text="New Puzzle", font=("Arial", 14),
+                         command=lambda: load_puzzle(lbl_puzzle))
+    btn_load.pack(pady=10)
 
-    answer_label = tk.Label(
-        input_frame, text="Your Answer:", font=("Arial", 12))
-    answer_label.pack(side=tk.LEFT, padx=5)
+    # answer section
+    frame = tk.Frame(win)
+    tk.Label(frame, text="Answer:", font=(
+        "Arial", 12)).pack(side=tk.LEFT, padx=5)
 
-    solution_entry = tk.Entry(input_frame, font=("Arial", 12), width=5)
-    solution_entry.pack(side=tk.LEFT, padx=5)
+    ans_entry = tk.Entry(frame, font=("Arial", 12), width=5)
+    ans_entry.pack(side=tk.LEFT, padx=5)
 
-    check_button = tk.Button(
-        input_frame,
-        text="Check Answer",
-        font=("Arial", 12),
-        command=check_solution
-    )
-    check_button.pack(side=tk.LEFT, padx=10)
+    btn_check = tk.Button(frame, text="Check", font=("Arial", 12),
+                          command=lambda: check_ans(ans_entry))
+    btn_check.pack(side=tk.LEFT, padx=10)
 
-    input_frame.pack(pady=20)
+    frame.pack(pady=20)
 
-    def on_game_close():
-        login_window.destroy()
-
-    game_window.protocol("WM_DELETE_WINDOW", on_game_close)
-
-# login window
+    # close everything if this window closes
+    def on_exit():
+        if login_win:
+            login_win.destroy()
+    win.protocol("WM_DELETE_WINDOW", on_exit)
 
 
-def login():
-    username = username_entry.get()
-    password = password_entry.get()
+def try_login():
+    global user_entry, pass_entry
 
-    if username in USERS and USERS[username] == password:
-        login_window.withdraw()
-        open_game_window(username)
-    else:
-        messagebox.showerror("Login Failed", "Invalid username or password")
+    if user_entry and pass_entry:
+        u = user_entry.get()
+        p = pass_entry.get()
+
+        if auth_manager.verify_credentials(u, p):
+            show_game_window(u)
+        else:
+            messagebox.showerror("Fail", "Wrong username or password")
 
 
-# main login window
-login_window = tk.Tk()
-login_window.title("Login")
-login_window.geometry("300x150")
+if __name__ == "__main__":
+    login_win = tk.Tk()
+    login_win.title("Login")
+    login_win.geometry("300x150")
 
-tk.Label(login_window, text="Username:").pack()
-username_entry = tk.Entry(login_window)
-username_entry.pack()
+    tk.Label(login_win, text="Username:").pack()
+    user_entry = tk.Entry(login_win)
+    user_entry.pack()
 
-tk.Label(login_window, text="Password:").pack()
-password_entry = tk.Entry(login_window, show="*")
-password_entry.pack()
+    tk.Label(login_win, text="Password:").pack()
+    pass_entry = tk.Entry(login_win, show="*")
+    pass_entry.pack()
 
-login_button = tk.Button(
-    login_window,
-    text="Login",
-    command=login
-)
-login_button.pack(pady=20)
+    tk.Button(login_win, text="Login", command=try_login).pack(pady=20)
 
-login_window.mainloop()
+    login_win.mainloop()
